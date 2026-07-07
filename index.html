@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deforestasi — Rantai Pasok DOMAS</title>
+<style>
+  :root{--navy:#1E3A5F;--ink:#24344D;--mut:#6B7A90;--line:#E7ECF2;--teal:#2FA98C;
+        --comp:#E5147E;--sch:#F5A623;--ind:#EBC800;}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Helvetica Neue',Arial,sans-serif;color:var(--ink);background:#eef1f5;padding:22px;}
+  .wrap{max-width:1000px;margin:0 auto;background:#fff;border:1px solid var(--line);border-radius:12px;
+        overflow:hidden;box-shadow:0 1px 3px rgba(20,40,70,.07);}
+  .top{background:#EAF3EE;border-left:6px solid var(--teal);padding:14px 18px;}
+  .top h1{font-size:17px;color:var(--navy);}
+  .top p{font-size:11.5px;color:var(--mut);margin-top:4px;}
+  .pad{padding:16px 18px 20px;}
+  /* KPI chips */
+  .kpis{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;}
+  .kpi{flex:1;min-width:150px;border:1px solid var(--line);border-radius:9px;padding:11px 13px;background:#F8FAFC;}
+  .kpi .l{font-size:8.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--mut);font-weight:700;}
+  .kpi .v{font-size:20px;font-weight:800;color:var(--navy);margin-top:4px;}
+  .kpi .s{font-size:9.5px;color:var(--mut);margin-top:1px;}
+  .kpi.accent{background:#fff;border-left:4px solid var(--comp);}
+  /* chart */
+  .panel-title{font-size:12px;font-weight:800;color:var(--navy);margin:6px 0 4px;letter-spacing:.3px;}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;margin:6px 0 2px;font-size:11px;}
+  .legend .it{display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none;padding:2px 4px;border-radius:5px;}
+  .legend .it:hover{background:#f0f4f8;}
+  .legend .it.off{opacity:.35;text-decoration:line-through;}
+  .legend .sw{width:12px;height:12px;border-radius:3px;display:inline-block;}
+  svg{display:block;width:100%;height:auto;}
+  .grid{stroke:var(--line);stroke-width:1;}
+  .axis{stroke:#C7D0DB;stroke-width:1;}
+  .axlab{font-size:10px;fill:var(--mut);}
+  .ln{fill:none;stroke-width:2.4;}
+  .dot{stroke:#fff;stroke-width:1.5;}
+  .guide{stroke:#9aa7ba;stroke-width:1;stroke-dasharray:3 3;opacity:0;}
+  /* breakdown */
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px;}
+  @media(max-width:640px){.grid2{grid-template-columns:1fr;}}
+  .bar-row{display:flex;align-items:center;gap:8px;margin:7px 0;font-size:11px;}
+  .bar-row .nm{width:130px;text-align:right;color:var(--ink);font-weight:600;flex:none;}
+  .bar-wrap{flex:1;background:#eef2f6;border-radius:5px;height:17px;overflow:hidden;}
+  .bar{height:100%;border-radius:5px;}
+  .bar-row .vl{width:118px;color:var(--mut);flex:none;font-size:10px;}
+  .foot{font-size:10px;color:var(--mut);border-top:1px solid var(--line);padding:9px 18px;background:#FafBfC;
+        display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;}
+  #tip{position:fixed;pointer-events:none;background:var(--navy);color:#fff;font-size:11px;line-height:1.5;
+       padding:8px 11px;border-radius:7px;opacity:0;transition:opacity .1s;z-index:9;box-shadow:0 4px 14px rgba(0,0,0,.25);}
+  #tip .r{display:flex;justify-content:space-between;gap:14px;} #tip .r .v{font-weight:700;}
+  #tip b{color:#fff;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>Deforestasi Pasca EUDR Cut-off — Rantai Pasok DOMAS</h1>
+    <p id="sub"></p>
+  </div>
+  <div class="pad">
+    <div class="kpis" id="kpis"></div>
+    <div class="panel-title">Tren Deforestasi per Tahun</div>
+    <div class="legend" id="legend"></div>
+    <svg id="chart" viewBox="0 0 900 320"></svg>
+    <div class="grid2">
+      <div><div class="panel-title">Per Tipe Supplier</div><div id="byType"></div></div>
+      <div><div class="panel-title">Per Provinsi</div><div id="byProv"></div></div>
+    </div>
+  </div>
+  <div class="foot">
+    <span>Sumber: integrasi RADD-GLAD 2021–kini · nilai overlap level desa (deduplikasi per desa × tipe).</span>
+    <span>EarthLine · EUDR Solution Report</span>
+  </div>
+</div>
+<div id="tip"></div>
+
+<script>
+const D = {"by_year": {"2021": {"Company": 0.0, "Scheme Smallholder": 0.0, "Independent Smallholder": 0.0}, "2022": {"Company": 500.42, "Scheme Smallholder": 181.35, "Independent Smallholder": 417.0}, "2023": {"Company": 0.0, "Scheme Smallholder": 0.0, "Independent Smallholder": 0.0}, "2024": {"Company": 219.53, "Scheme Smallholder": 43.63, "Independent Smallholder": 189.64}, "2025": {"Company": 167.88, "Scheme Smallholder": 5.62, "Independent Smallholder": 67.33}}, "by_year_total": {"2021": 0.0, "2022": 1098.77, "2023": 0.0, "2024": 452.8, "2025": 240.83}, "by_type": {"Company": 887.83, "Scheme Smallholder": 230.6, "Independent Smallholder": 673.97}, "by_prov": {"Sumatera Selatan": 799.65, "Aceh": 478.72, "Sumatera Utara": 399.36, "Riau": 95.94, "Sumatera Barat": 18.73}, "total": 1792.39, "peak_year": "2022", "peak_val": 1098.77};
+const YEARS=['2021','2022','2023','2024','2025'];
+const CATS=['Company','Scheme Smallholder','Independent Smallholder'];
+const COL={'Company':'#E5147E','Scheme Smallholder':'#F5A623','Independent Smallholder':'#EBC800','Total':'#1E3A5F'};
+const PROVCOL={'Sumatera Utara':'#27AE8F','Riau':'#2E86C1','Aceh':'#8E44AD','Sumatera Selatan':'#E67E22','Sumatera Barat':'#C0392B'};
+const fmt=x=>x.toLocaleString('id-ID',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmt0=x=>x.toLocaleString('id-ID',{maximumFractionDigits:0});
+
+// series data
+const series={
+  'Company':YEARS.map(y=>D.by_year[y]['Company']),
+  'Scheme Smallholder':YEARS.map(y=>D.by_year[y]['Scheme Smallholder']),
+  'Independent Smallholder':YEARS.map(y=>D.by_year[y]['Independent Smallholder']),
+  'Total':YEARS.map(y=>D.by_year_total[y]),
+};
+const visible={'Company':true,'Scheme Smallholder':true,'Independent Smallholder':true,'Total':true};
+
+// subtitle + KPIs
+const topType=Object.entries(D.by_type).sort((a,b)=>b[1]-a[1])[0];
+const topProv=Object.entries(D.by_prov).sort((a,b)=>b[1]-a[1])[0];
+document.getElementById('sub').innerHTML=
+ `Total perubahan tutupan terdeteksi <b>${fmt(D.total)} ha</b> lintas desa terpetakan, `+
+ `terkonsentrasi pada tahun puncak <b>${D.peak_year}</b>. Klik legenda untuk menyaring seri; arahkan kursor untuk detail.`;
+const kpis=[
+  ['Total Deforestasi',`${fmt(D.total)} ha`,'pasca cut-off (2021–2025)',true],
+  ['Tahun Puncak',D.peak_year,`${fmt(D.peak_val)} ha`,false],
+  ['Kontributor Terbesar',topType[0].replace(' Smallholder','\u00A0SH'),`${fmt(topType[1])} ha`,false],
+  ['Provinsi Tertinggi',topProv[0],`${fmt(topProv[1])} ha`,false],
+];
+document.getElementById('kpis').innerHTML=kpis.map(k=>
+  `<div class="kpi${k[3]?' accent':''}"><div class="l">${k[0]}</div><div class="v">${k[1]}</div><div class="s">${k[2]}</div></div>`).join('');
+
+// legend
+const legend=document.getElementById('legend');
+['Total',...CATS].forEach(name=>{
+  const it=document.createElement('div'); it.className='it'; it.dataset.n=name;
+  it.innerHTML=`<span class="sw" style="background:${COL[name]}"></span>${name}`;
+  it.addEventListener('click',()=>{visible[name]=!visible[name];it.classList.toggle('off',!visible[name]);draw();});
+  legend.appendChild(it);
+});
+
+// chart geometry
+const svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+const VW=900,VH=320, mL=52,mR=18,mT=14,mB=34;
+const pw=VW-mL-mR, ph=VH-mT-mB;
+const xAt=i=>mL+ (YEARS.length===1?pw/2: i*pw/(YEARS.length-1));
+function el(t,a){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e;}
+
+function niceMax(v){if(v<=0)return 10;const p=Math.pow(10,Math.floor(Math.log10(v)));const n=v/p;const s=n<=1?1:n<=2?2:n<=5?5:10;return s*p;}
+
+function draw(){
+  while(svg.firstChild)svg.removeChild(svg.firstChild);
+  let maxv=0;
+  ['Total',...CATS].forEach(n=>{if(visible[n])series[n].forEach(v=>maxv=Math.max(maxv,v));});
+  const YM=niceMax(maxv||10);
+  const yAt=v=>mT+ph-(v/YM)*ph;
+  // gridlines + y labels
+  const steps=5;
+  for(let i=0;i<=steps;i++){
+    const val=YM*i/steps, y=yAt(val);
+    svg.appendChild(el('line',{class:'grid',x1:mL,y1:y,x2:mL+pw,y2:y}));
+    const tx=el('text',{class:'axlab',x:mL-8,y:y+3,'text-anchor':'end'});tx.textContent=fmt0(val);svg.appendChild(tx);
+  }
+  // x labels + axis
+  svg.appendChild(el('line',{class:'axis',x1:mL,y1:mT+ph,x2:mL+pw,y2:mT+ph}));
+  YEARS.forEach((yr,i)=>{const tx=el('text',{class:'axlab',x:xAt(i),y:mT+ph+16,'text-anchor':'middle'});tx.textContent=yr;svg.appendChild(tx);});
+  const ylab=el('text',{class:'axlab',x:14,y:mT+ph/2,'text-anchor':'middle',transform:`rotate(-90 14 ${mT+ph/2})`});ylab.textContent='hektar';svg.appendChild(ylab);
+  // guide line
+  const guide=el('line',{class:'guide',id:'guide',y1:mT,y2:mT+ph});svg.appendChild(guide);
+  // series lines (draw type first, total last & bold)
+  const orderDraw=[...CATS,'Total'];
+  orderDraw.forEach(n=>{
+    if(!visible[n])return;
+    const pts=series[n].map((v,i)=>`${xAt(i)},${yAt(v)}`).join(' ');
+    const isTot=n==='Total';
+    svg.appendChild(el('polyline',{class:'ln',points:pts,stroke:COL[n],'stroke-width':isTot?3.2:2.2,
+        'stroke-dasharray':isTot?'':'','opacity':isTot?1:.95}));
+    series[n].forEach((v,i)=>svg.appendChild(el('circle',{class:'dot',cx:xAt(i),cy:yAt(v),r:isTot?4:3.2,fill:COL[n]})));
+  });
+  // hover overlay
+  const ov=el('rect',{x:mL,y:mT,width:pw,height:ph,fill:'transparent'});svg.appendChild(ov);
+  ov.addEventListener('mousemove',e=>{
+    const r=svg.getBoundingClientRect(), sx=(e.clientX-r.left)*VW/r.width;
+    let i=Math.round((sx-mL)/(pw/(YEARS.length-1))); i=Math.max(0,Math.min(YEARS.length-1,i));
+    guide.setAttribute('x1',xAt(i));guide.setAttribute('x2',xAt(i));guide.setAttribute('opacity',1);
+    let rows=`<b>Tahun ${YEARS[i]}</b>`;
+    ['Total',...CATS].forEach(n=>{if(visible[n])rows+=`<div class="r"><span><span style="color:${COL[n]}">\u25CF</span> ${n}</span><span class="v">${fmt(series[n][i])} ha</span></div>`;});
+    showTip(e,rows);
+  });
+  ov.addEventListener('mouseleave',()=>{guide.setAttribute('opacity',0);hideTip();});
+}
+draw();
+
+// breakdown bars
+function bars(el_id,obj,colorFn){
+  const entries=Object.entries(obj).sort((a,b)=>b[1]-a[1]);
+  const max=Math.max(...entries.map(e=>e[1]),1);
+  const tot=entries.reduce((s,e)=>s+e[1],0)||1;
+  document.getElementById(el_id).innerHTML=entries.map(([k,v])=>{
+    const w=Math.max(2,v/max*100), pct=(v/tot*100).toFixed(1);
+    return `<div class="bar-row"><div class="nm">${k}</div>`+
+      `<div class="bar-wrap"><div class="bar" style="width:${w}%;background:${colorFn(k)}"></div></div>`+
+      `<div class="vl">${fmt(v)} ha · ${pct}%</div></div>`;
+  }).join('');
+}
+bars('byType',D.by_type,k=>COL[k]);
+bars('byProv',D.by_prov,k=>PROVCOL[k]||'#7F8FA6');
+
+// tooltip
+const tip=document.getElementById('tip');
+function showTip(e,html){tip.innerHTML=html;tip.style.opacity=1;let x=e.clientX+14,y=e.clientY+14;
+  if(x+220>window.innerWidth)x=e.clientX-220;tip.style.left=x+'px';tip.style.top=y+'px';}
+function hideTip(){tip.style.opacity=0;}
+</script>
+</body>
+</html>
